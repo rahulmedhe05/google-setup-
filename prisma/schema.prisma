@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id                   String    @id @default(cuid())
+  email                String    @unique
+  name                 String?
+  image                String?
+  refreshToken         String? // encrypted Google OAuth refresh token
+  accessToken          String? // encrypted Google OAuth access token (short-lived cache)
+  accessTokenExpiresAt DateTime?
+  createdAt            DateTime  @default(now())
+
+  properties Property[]
+}
+
+model Property {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  siteUrl         String // e.g. sc-domain:example.com or https://example.com/
+  permissionLevel String
+  createdAt       DateTime @default(now())
+
+  submissions UrlSubmission[]
+  inspections UrlInspection[]
+
+  @@unique([userId, siteUrl])
+}
+
+model UrlSubmission {
+  id           String   @id @default(cuid())
+  propertyId   String
+  property     Property @relation(fields: [propertyId], references: [id])
+  url          String
+  type         String // URL_UPDATED | URL_DELETED
+  status       String // pending | success | failed
+  responseBody String?
+  createdAt    DateTime @default(now())
+
+  @@index([propertyId, createdAt])
+}
+
+model UrlInspection {
+  id              String    @id @default(cuid())
+  propertyId      String
+  property        Property  @relation(fields: [propertyId], references: [id])
+  url             String
+  indexingVerdict String? // PASS | NEUTRAL | FAIL etc, from Google
+  coverageState   String?
+  robotsTxtState  String?
+  pageFetchState  String?
+  googleCanonical String?
+  userCanonical   String?
+  lastCrawlTime   DateTime?
+  statusLabel     String? // decoded plain-language status, e.g. "Indexed"
+  reason          String? // decoded plain-language reason when not indexed
+  checkedAt       DateTime  @default(now())
+
+  @@index([propertyId, url])
+}
